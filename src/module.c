@@ -17,9 +17,9 @@ static BcThread g_worker;
 static atomic_bool g_shutdown_requested = ATOMIC_VAR_INIT(false);
 
 static bool game_ready(void) {
-    if (g_host.dispatch_lookup) return g_host.dispatch_lookup(FM_FN_VIEW_BUILDER) != NULL;
-    return fm_guest_readable(FM_FN_VIEW_BUILDER, 16u, false) &&
-           fm_ld32(FM_FN_VIEW_BUILDER) == FM_VIEW_BUILDER_PROLOGUE;
+    if (g_host.dispatch_lookup) return g_host.dispatch_lookup(FM_FN_PL_UPDATE) != NULL;
+    return fm_guest_readable(FM_FN_PL_UPDATE, 16u, false) &&
+           fm_ld32(FM_FN_PL_UPDATE) == FM_PL_UPDATE_PROLOGUE;
 }
 static void worker(void *unused) {
     (void)unused;
@@ -33,7 +33,7 @@ static void worker(void *unused) {
         if (game_ready()) {
             if (atomic_load_explicit(&g_shutdown_requested, memory_order_acquire)) return;
             if (fm_focus_install()) {
-                if (g_mh.log) g_mh.log("[focusmode] ready; hold the configured key to align hunter facing with camera\n");
+                if (g_mh.log) g_mh.log("[focusmode] probe ready; logging aim-state changes\n");
             } else {
                 if (g_mh.log) g_mh.log("[focusmode] unavailable on this session; game startup unaffected\n");
             }
@@ -62,9 +62,9 @@ MHGU_ENGINE_MODULE_EXPORT bool mhgu_engine_module_entry(const MhguHost *host, Mh
     g_mh = *host;
     atomic_store_explicit(&g_shutdown_requested, false, memory_order_release);
     bool cfg = fm_config_load(host->module_dir);
-    host->log("[focusmode] Focus Mode v%s (API %u, port %s); config %s; enabled=%u hold-key=0x%02X\n",
+    host->log("[focusmode] Focus Mode probe v%s (API %u, port %s); config %s; enabled=%u\n",
               FM_VERSION, (unsigned)host->api, host->port_version ? host->port_version : "?",
-              cfg ? "loaded" : "defaults", g_config.enabled ? 1u : 0u, g_config.hold_key);
+              cfg ? "loaded" : "defaults", g_config.enabled ? 1u : 0u);
     out->name = "Focus Mode";
     out->shutdown = module_shutdown;
     if (!bc_thread_start(&g_worker, worker, NULL)) {
